@@ -15,6 +15,9 @@ CREATE TABLE IF NOT EXISTS customers (
     email VARCHAR(100) UNIQUE NOT NULL,
     phone VARCHAR(20),
     password_hash VARCHAR(255) NOT NULL,
+    password_salt VARCHAR(255),
+    password_algo VARCHAR(50) DEFAULT 'bcrypt',
+    password_params JSONB,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -86,8 +89,19 @@ CREATE TABLE IF NOT EXISTS payments (
         payment_status IN ('pending', 'completed', 'failed', 'refunded')
     ),
     transaction_id VARCHAR(100) UNIQUE,
+    idempotency_key VARCHAR(100),
+    transaction_attempt INTEGER DEFAULT 0,
     paid_at TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS payment_attempts (
+    attempt_id SERIAL PRIMARY KEY,
+    payment_id INTEGER REFERENCES payments(payment_id) ON DELETE CASCADE,
+    attempt_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    attempt_status VARCHAR(20) CHECK (attempt_status IN ('pending','succeeded','failed')) DEFAULT 'pending',
+    transaction_id VARCHAR(100),
+    error_message TEXT
 );
 
 CREATE TABLE IF NOT EXISTS shipments (
@@ -142,6 +156,15 @@ CREATE TABLE IF NOT EXISTS reviews (
     comment_text TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(customer_id, product_id)
+);
+
+CREATE TABLE IF NOT EXISTS system_logs (
+    log_id BIGSERIAL PRIMARY KEY,
+    source VARCHAR(100),
+    event_type VARCHAR(100),
+    level VARCHAR(20) CHECK (level IN ('INFO','WARN','ERROR','CRITICAL')) DEFAULT 'INFO',
+    payload JSONB,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 INSERT INTO categories (category_name) VALUES
