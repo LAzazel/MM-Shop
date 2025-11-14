@@ -8,12 +8,6 @@ actor RegisteredUser
 actor Admin
 actor "Operations" as Operations
 
-actor "Payment Service" as PaymentService <<external>>
-actor "Shipping Service" as ShippingService <<external>>
-actor "Warehouse Service" as WarehouseService <<external>>
-actor "Auth Service" as AuthService <<external>>
-actor "Monitoring Service" as MonitoringService <<external>>
-
 RegisteredUser -|> Guest
 
 package "Functional Use Cases" {
@@ -29,7 +23,6 @@ package "Functional Use Cases" {
   (Handle Payment Retries & Idempotency)
   (Record Payment Attempt)
   (Add Shipping Info)
-  (Manage Addresses)
   (Generate Invoice)
   (View / Download Invoice)
   (View Order History)
@@ -43,11 +36,10 @@ package "Functional Use Cases" {
   (Manage Categories)
   (Manage Customers)
   (Track Shipment)
-  (Update Shipment Status)
   (Check Inventory)
 }
 
-package "Non-Functional / Operational Use Cases" {
+package "Non-Functional Use Cases" {
   (Secure Password Storage) <<NFR>>
   (Backup & Migrations) <<NFR>>
   (Logging & Monitoring) <<NFR>>
@@ -76,6 +68,7 @@ Admin --> (Manage Inventory)
 Admin --> (Manage Categories)
 Admin --> (Manage Customers)
 Admin --> (Adjust Stock)
+Admin --> (Check Inventory)
 
 Operations --> (Backup & Migrations)
 Operations --> (Logging & Monitoring)
@@ -91,13 +84,6 @@ Operations --> (Centralized Logs & Alerts)
 (Cancel Order) .> (Request Refund) : <<include>>
 (Request Refund) .> (Process Refund Items) : <<include>>
 
-(Validate Payment) ..> PaymentService
-(Track Shipment) ..> ShippingService
-(Update Shipment Status) ..> ShippingService
-(Adjust Stock) ..> WarehouseService
-(Login) ..> AuthService
-(Register) ..> AuthService
-
 (Register) .> (Secure Password Storage) : <<include>>
 (Login) .> (Secure Password Storage) : <<include>>
 
@@ -105,9 +91,6 @@ Operations --> (Centralized Logs & Alerts)
 (Validate Payment) .> (Logging & Monitoring) : <<include>>
 (Track Shipment) .> (Logging & Monitoring) : <<include>>
 (Record Payment Attempt) .> (Centralized Logs & Alerts) : <<include>>
-
-(Logging & Monitoring) ..> MonitoringService
-(Centralized Logs & Alerts) ..> MonitoringService
 
 (Backup & Migrations) .> (Manage Inventory) : <<include>>
 (Performance & SLA Tests) .> (Browse Products) : <<include>>
