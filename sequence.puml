@@ -1,0 +1,98 @@
+@startuml
+title Place Order + Validate Payment + Track Shipment
+
+actor RegisteredUser as RU
+
+participant WebApp
+participant "OrderService" as OS
+participant "PaymentService" as PS
+participant "ShippingService" as SS
+participant "LoggingService" as LS
+database "Database" as DB
+
+== Submit order ==
+
+RU -> WebApp : submitOrder(cart, shippingAddress, paymentDetails)
+WebApp -> OS : createOrder(cart, shippingAddress, paymentDetails)
+
+OS -> DB : INSERT INTO orders\nINSERT INTO order_items
+DB --> OS : orderId, orderItems
+
+OS -> LS : logEvent("ORDER_CREATED", orderId)
+LS -> DB : INSERT INTO system_logs
+DB --> LS : ok
+
+OS --> WebApp : orderCreated(orderId, amountToPay)
+
+== Validate payment (with retries & logging) ==
+
+WebApp -> PS : validatePayment(orderId, amountToPay, cardData, idempotencyKey)
+
+PS -> DB : INSERT INTO payments\n(status='pending', idempotency_key)
+DB --> PS : paymentId
+
+loop for each attempt (max 3)
+  PS -> LS : logEvent("PAYMENT_ATTEMPT_STARTED", paymentId)
+  LS -> DB : INSERT INTO system_logs
+  DB --> LS : ok
+
+  PS -> "External Payment Gateway" : charge(cardData, amountToPay, idempotencyKey)
+  alt payment succeeded
+    "External Payment Gateway" --> PS : success(authCode)
+
+    PS -> DB : INSERT INTO payment_attempts\n(status='succeeded')\nUPDATE payments\nSET status='completed', amount_paid, transaction_id
+    DB --> PS : ok
+
+    PS -> LS : logEvent("PAYMENT_COMPLETED", paymentId)
+    LS -> DB : INSERT INTO system_logs
+    DB --> LS : ok
+
+    break
+  else payment failed
+    "External Payment Gateway" --> PS : failure(errorCode)
+
+    PS -> DB : INSERT INTO payment_attempts\n(status='failed', error_message)
+    DB --> PS : ok
+
+    PS -> LS : logEvent("PAYMENT_FAILED", paymentId, errorCode)
+    LS -> DB : INSERT INTO system_logs
+    DB --> LS : ok
+  end
+end
+
+alt payment completed
+  PS --> WebApp : paymentResult(status="completed", paymentId)
+else payment not completed
+  PS --> WebApp : paymentResult(status="failed", paymentId)
+end
+
+== Create shipment after successful payment ==
+
+opt payment completed
+  WebApp -> OS : confirmOrder(orderId, paymentId)
+
+  OS -> DB : UPDATE orders\nSET order_status='confirmed'
+  DB --> OS : ok
+
+  OS -> SS : createShipment(orderId, shippingAddress)
+
+  SS -> DB : INSERT INTO shipments\n(status='pending')
+  DB --> SS : shipmentId, trackingNumber
+
+  SS -> LS : logEvent("SHIPMENT_CREATED", shipmentId, trackingNumber)
+  LS -> DB : INSERT INTO system_logs
+  DB --> LS : ok
+
+  SS --> OS : shipmentCreated(shipmentId, trackingNumber)
+  OS --> WebApp : orderReadyForShipment(orderId, shipmentId, trackingNumber)
+end
+
+== Response to user ==
+
+alt payment completed
+  WebApp --> RU : orderConfirmation(orderId, trackingNumber)
+else payment not completed
+  WebApp --> RU : paymentError(orderId, "Payment failed, please try again")
+end
+
+@enduml
