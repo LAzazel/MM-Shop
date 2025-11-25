@@ -14,7 +14,12 @@
 ## Non-Functional Requirements
 - RNF1: Безпека зберігання паролів (хешування з сіллю) — `Secure Password Storage`, `Register`, `Login`. Acceptance criteria: використання сучасного алгоритму (bcrypt/argon2), унікальна сіль на користувача або використання схеми з адаптивним хешем; тести/процедури перевірки.
 - RNF2: Цілісність даних (FK, CHECK-обмеження, транзакції) — критичні UC `Place Order`, `Manage Inventory`, `Validate Payment`; використання FK/CHECK у схемі БД (`orders`, `order_items`, `payments`, `refunds`, `refund_items`, `product_inventory`). Acceptance criteria: критичні операції (оформлення замовлення, списання запасів, платежі, повернення) виконуються в транзакціях; rollback при помилках.
-- RNF3: Продуктивність: час відповіді запитів каталогу \< 300ms при заданому навантаженні(5000 користувачів) — UC `Browse Products`, `View Product Details`, `Performance & SLA Tests`. Acceptance criteria: SLA для endpoint\`ів, навантажувальні тести.
-- RNF4: Резервне копіювання та керування міграціями схеми — UC `Backup & Migrations`. Acceptance criteria: операційні скрипти бекапів, процес міграцій з відкатом.
+- RNF3: Продуктивність: час відповіді запитів каталогу \< 300ms при заданому навантаженні(1000 користувачів) — UC `Browse Products`, `View Product Details`, `Performance & SLA Tests`. Acceptance criteria: SLA для endpoint\`ів, навантажувальні тести.
+- RNF4: Резервне копіювання та керування міграціями схеми — UC Backup & Migrations.
+  Частота резервного копіювання:
+  Повний дамп БД — раз на 24 години.
+  Інкрементальні / WAL — кожні 5–15 хвилин.
+  Снепшоти файлового сховища — інкрементальні щогодини; повний архів — раз на 24 години.
+  Конфігурації/схеми/міграції — снепшот до і після кожної міграції.
 - RNF5: Логи і моніторинг помилок для критичних процесів (оплата, відправлення) — UC `Logging & Monitoring`, `Centralized Logs & Alerts`, `Place Order`, `Validate Payment`, `Track Shipment`. Acceptance criteria: централізовані логи, алерти на помилки в платежах/відправленнях, retention policy.
 
