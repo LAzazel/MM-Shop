@@ -1,0 +1,218 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model addresses {
+  address_id    Int         @id @default(autoincrement())
+  customer_id   Int
+  address_line1 String      @db.VarChar(255)
+  address_line2 String?     @db.VarChar(255)
+  city          String      @db.VarChar(100)
+  postal_code   String      @db.VarChar(20)
+  country       String      @default("Україна") @db.VarChar(50)
+  is_primary    Boolean?    @default(false)
+  created_at    DateTime?   @default(now()) @db.Timestamp(6)
+  customers     customers   @relation(fields: [customer_id], references: [customer_id], onDelete: Cascade, onUpdate: NoAction)
+  shipments     shipments[]
+
+  @@unique([customer_id, address_line1])
+}
+
+model categories {
+  category_id   Int        @id @default(autoincrement())
+  category_name String     @unique @db.VarChar(100)
+  created_at    DateTime?  @default(now()) @db.Timestamp(6)
+  products      products[]
+}
+
+model customers {
+  customer_id     Int         @id @default(autoincrement())
+  first_name      String      @db.VarChar(50)
+  last_name       String      @db.VarChar(50)
+  email           String      @unique @db.VarChar(100)
+  phone           String?     @db.VarChar(20)
+  password_hash   String      @db.VarChar(255)
+  password_salt   String?     @db.VarChar(255)
+  password_algo   String?     @default("bcrypt") @db.VarChar(50)
+  password_params Json?
+  created_at      DateTime?   @default(now()) @db.Timestamp(6)
+  addresses       addresses[]
+  orders          orders[]
+  payments        payments[]
+  reviews         reviews[]
+  wishlists       wishlists[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model order_items {
+  order_item_id     Int               @id @default(autoincrement())
+  order_id          Int
+  inventory_id      Int
+  quantity          Int
+  unit_price        Decimal           @db.Decimal(10, 2)
+  created_at        DateTime?         @default(now()) @db.Timestamp(6)
+  product_inventory product_inventory @relation(fields: [inventory_id], references: [inventory_id], onUpdate: NoAction)
+  orders            orders            @relation(fields: [order_id], references: [order_id], onDelete: Cascade, onUpdate: NoAction)
+  refund_items      refund_items[]
+
+  @@unique([order_id, inventory_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model orders {
+  order_id         Int           @id @default(autoincrement())
+  customer_id      Int
+  order_date       DateTime?     @default(now()) @db.Timestamp(6)
+  invoice_total    Decimal       @db.Decimal(10, 2)
+  order_status     String?       @default("pending") @db.VarChar(20)
+  payment_required Boolean?      @default(true)
+  created_at       DateTime?     @default(now()) @db.Timestamp(6)
+  order_items      order_items[]
+  customers        customers     @relation(fields: [customer_id], references: [customer_id], onUpdate: NoAction)
+  payments         payments[]
+  refunds          refunds[]
+  shipments        shipments[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model payment_attempts {
+  attempt_id     Int       @id @default(autoincrement())
+  payment_id     Int?
+  attempt_time   DateTime? @default(now()) @db.Timestamp(6)
+  attempt_status String?   @default("pending") @db.VarChar(20)
+  transaction_id String?   @db.VarChar(100)
+  error_message  String?
+  payments       payments? @relation(fields: [payment_id], references: [payment_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model payments {
+  payment_id          Int                @id @default(autoincrement())
+  order_id            Int
+  customer_id         Int
+  amount_paid         Decimal            @db.Decimal(10, 2)
+  payment_method      String             @db.VarChar(20)
+  payment_status      String?            @default("pending") @db.VarChar(20)
+  transaction_id      String?            @unique @db.VarChar(100)
+  idempotency_key     String?            @db.VarChar(100)
+  transaction_attempt Int?               @default(0)
+  paid_at             DateTime?          @db.Timestamp(6)
+  created_at          DateTime?          @default(now()) @db.Timestamp(6)
+  payment_attempts    payment_attempts[]
+  customers           customers          @relation(fields: [customer_id], references: [customer_id], onUpdate: NoAction)
+  orders              orders             @relation(fields: [order_id], references: [order_id], onDelete: Cascade, onUpdate: NoAction)
+  refunds             refunds[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model product_inventory {
+  inventory_id      Int           @id @default(autoincrement())
+  product_id        Int
+  size              String        @db.VarChar(50)
+  color             String        @db.VarChar(50)
+  quantity_in_stock Int           @default(0)
+  sku               String?       @unique @db.VarChar(100)
+  created_at        DateTime?     @default(now()) @db.Timestamp(6)
+  order_items       order_items[]
+  products          products      @relation(fields: [product_id], references: [product_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([product_id, size, color])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model products {
+  product_id        Int                 @id @default(autoincrement())
+  name              String              @unique @db.VarChar(200)
+  description       String?
+  base_price        Decimal             @db.Decimal(10, 2)
+  category_id       Int
+  is_active         Boolean?            @default(true)
+  created_at        DateTime?           @default(now()) @db.Timestamp(6)
+  product_inventory product_inventory[]
+  categories        categories          @relation(fields: [category_id], references: [category_id], onUpdate: NoAction)
+  reviews           reviews[]
+  wishlists         wishlists[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model refund_items {
+  return_item_id Int         @id @default(autoincrement())
+  return_id      Int
+  order_item_id  Int
+  quantity       Int
+  refund_amount  Decimal?    @db.Decimal(10, 2)
+  created_at     DateTime?   @default(now()) @db.Timestamp(6)
+  order_items    order_items @relation(fields: [order_item_id], references: [order_item_id], onUpdate: NoAction)
+  refunds        refunds     @relation(fields: [return_id], references: [return_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([return_id, order_item_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model refunds {
+  return_id     Int            @id @default(autoincrement())
+  order_id      Int
+  payment_id    Int?
+  reason        String
+  return_status String?        @default("requested") @db.VarChar(20)
+  refund_amount Decimal?       @db.Decimal(10, 2)
+  created_at    DateTime?      @default(now()) @db.Timestamp(6)
+  processed_at  DateTime?      @db.Timestamp(6)
+  refund_items  refund_items[]
+  orders        orders         @relation(fields: [order_id], references: [order_id], onUpdate: NoAction)
+  payments      payments?      @relation(fields: [payment_id], references: [payment_id], onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model reviews {
+  review_id    Int        @id @default(autoincrement())
+  customer_id  Int?
+  product_id   Int
+  rating       Int
+  comment_text String?
+  created_at   DateTime?  @default(now()) @db.Timestamp(6)
+  customers    customers? @relation(fields: [customer_id], references: [customer_id], onUpdate: NoAction)
+  products     products   @relation(fields: [product_id], references: [product_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([customer_id, product_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model shipments {
+  shipment_id     Int       @id @default(autoincrement())
+  order_id        Int
+  address_id      Int
+  tracking_number String?   @unique @db.VarChar(100)
+  shipped_at      DateTime? @db.Timestamp(6)
+  delivered_at    DateTime? @db.Timestamp(6)
+  shipment_status String?   @default("pending") @db.VarChar(20)
+  created_at      DateTime? @default(now()) @db.Timestamp(6)
+  addresses       addresses @relation(fields: [address_id], references: [address_id], onUpdate: NoAction)
+  orders          orders    @relation(fields: [order_id], references: [order_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model system_logs {
+  log_id     BigInt    @id @default(autoincrement())
+  source     String?   @db.VarChar(100)
+  event_type String?   @db.VarChar(100)
+  level      String?   @default("INFO") @db.VarChar(20)
+  payload    Json?
+  created_at DateTime? @default(now()) @db.Timestamp(6)
+}
+
+model wishlists {
+  wishlist_id Int       @id @default(autoincrement())
+  customer_id Int
+  product_id  Int
+  added_at    DateTime? @default(now()) @db.Timestamp(6)
+  customers   customers @relation(fields: [customer_id], references: [customer_id], onDelete: Cascade, onUpdate: NoAction)
+  products    products  @relation(fields: [product_id], references: [product_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([customer_id, product_id])
+}
