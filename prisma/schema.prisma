@@ -1,5 +1,5 @@
 generator client {
-  provider = "prisma-client"
+  provider = "prisma-client-js"
   output   = "../generated/prisma"
 }
 
@@ -137,6 +137,8 @@ model products {
   categories        categories          @relation(fields: [category_id], references: [category_id], onUpdate: NoAction)
   reviews           reviews[]
   wishlists         wishlists[]
+  supplierId Int?
+  supplier   supplier?  @relation(fields: [supplierId], references: [id])
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -215,4 +217,11 @@ model wishlists {
   products    products  @relation(fields: [product_id], references: [product_id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([customer_id, product_id])
+}
+
+model supplier {
+  id        Int      @id @default(autoincrement())
+  name      String
+  contact   String?
+  products  products[]
 }

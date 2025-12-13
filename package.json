@@ -10,9 +10,7 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "@prisma/client": "^7.1.0",
     "prisma": "^7.1.0"
-  },
-  "dependencies": {
-    "@prisma/client": "^7.1.0"
   }
 }
