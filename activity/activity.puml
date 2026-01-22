@@ -1,0 +1,47 @@
+@startuml order_process
+|Customer|
+start
+:Fill cart;
+:submitOrder();
+
+|OrderService|
+:validateOrder();
+if (items available?) then (yes)
+  :createPreOrderRecord();
+  -> InventoryService.reserveStock();
+else (no)
+  :notifyOutOfStock();
+  stop
+endif
+
+|InventoryService|
+:reserveStock();
+
+|PaymentService|
+:processPayment();
+if (payment ok?) then (yes)
+  -> OrderService.confirmOrder();
+else (failed)
+  :releaseReservedStock();
+  :notifyPaymentFailed();
+  stop
+endif
+
+|OrderService|
+:confirmOrder();
+
+fork
+  |ShippingService|
+  :createShipment();
+  :assignTracking();
+  :updateShipmentStatus();
+fork again
+  |NotificationService|
+  :sendOrderConfirmation();
+  :sendTrackingInfo();
+end fork
+
+|OrderService|
+:markOrderCompleted();
+stop
+@enduml
